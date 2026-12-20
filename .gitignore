@@ -1,0 +1,20 @@
+# Working files that the site does not use
+.claude/
+assets/audio/
+assets/videos/
+assets/images/about-faysal-mahmud.png
+assets/images/about-video-preview-closeup.jpg
+assets/images/about-video-preview.jpg
+assets/images/random-clients.png
+assets/images/service-ads.jpg
+assets/images/service-ai-fashion.jpg
+assets/images/service-podcast-v2.jpg
+assets/images/service-podcast.png
+assets/images/service-promo.png
+assets/images/service-shorts-reels-v2.jpg
+assets/images/service-shorts-reels.png
+assets/images/service-talking-head-v2.jpg
+assets/images/service-talking-head.png
+assets/images/service-video-preview.jpg
+assets/images/video-placeholder.png
+assets/images/who-font-options.png
