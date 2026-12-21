@@ -204,6 +204,10 @@ portfolioTabs.forEach((tab) => {
 
     portfolioTabs.forEach((item) => item.classList.toggle("active", item === tab));
     renderPortfolio(filter);
+    const strip = tab.parentElement;
+    if (strip && strip.scrollWidth > strip.clientWidth) {
+      strip.scrollTo({ left: strip.scrollLeft + tab.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - tab.offsetWidth) / 2, behavior: "smooth" });
+    }
   });
 });
 

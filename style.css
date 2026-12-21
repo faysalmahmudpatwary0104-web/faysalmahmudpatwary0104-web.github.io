@@ -3136,3 +3136,25 @@ body::after {
 
 /* Background lines run past the screen edges so they never look cut off */
 body::before { inset: -40px; }
+
+/* Mobile: portfolio tabs stay on one line and swipe sideways */
+@media (max-width: 760px) {
+  .portfolio-tabs {
+    display: flex;
+    justify-content: flex-start;
+    width: calc(100% - 24px);
+    max-width: 100%;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .portfolio-tabs::-webkit-scrollbar { display: none; }
+  .portfolio-tab {
+    flex: 0 0 auto;
+    height: 44px;
+    padding: 0 14px;
+    white-space: nowrap;
+    scroll-snap-align: center;
+  }
+}
