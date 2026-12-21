@@ -196,7 +196,7 @@ function renderPortfolio(filter) {
   fillPortfolioRow(portfolioGridTwo, filteredCards.slice(split));
 }
 
-renderPortfolio("podcast");
+renderPortfolio("talking-head");
 
 portfolioTabs.forEach((tab) => {
   tab.addEventListener("click", () => {
