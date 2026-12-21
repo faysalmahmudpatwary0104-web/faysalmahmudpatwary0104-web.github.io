@@ -3118,5 +3118,20 @@ body::after {
 
 /* ===== Services: four compact cards sit two by two under the featured pair ===== */
 @media (min-width: 1081px) {
-  .services-card-grid .service-card:not(.is-featured) { grid-column: span 3; }
+  /* five compact cards: three in a row, then two wider ones */
+  .services-card-grid .service-card:not(.is-featured):nth-last-child(-n+2) { grid-column: span 3; }
 }
+
+/* ===== Hero trust pill: real client logos as overlapping round badges ===== */
+.trust-pill .trust-logos { display: inline-flex; align-items: center; flex: 0 0 auto; }
+.trust-pill .trust-logos img {
+  width: 38px;
+  height: 38px;
+  max-width: none;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #14121f;
+  background: #fff;
+  margin-left: -11px;
+}
+.trust-pill .trust-logos img:first-child { margin-left: 0; }
