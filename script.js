@@ -18,6 +18,12 @@ const CLIENTS = [
   { name: "", image: "assets/images/clients/importer-wholesaler.png", fit: "contain" },
   { name: "Rifa International", image: "assets/images/clients/rifa-international.png", fit: "contain", bg: "#2d9cff" },
   { name: "", image: "assets/images/clients/rl.png", fit: "contain" },
+  { name: "", image: "assets/images/clients/u-logo.png", fit: "cover" },
+  { name: "Smile Dental Care", image: "assets/images/clients/smile-dental-care.png", fit: "cover" },
+  { name: "English Healer", image: "assets/images/clients/english-healer.png", fit: "cover" },
+  { name: "Rahimanagar Device Sunnate Khatna Center", image: "assets/images/clients/rahimanagar-khatna-center.png", fit: "contain" },
+  { name: "Yolo Swimming", image: "assets/images/clients/yoloswimming.png", fit: "contain", bg: "#000000" },
+  { name: "Rahimanagar Dental Care", image: "assets/images/clients/rahimanagar-dental-care.png", fit: "contain" },
 ];
 
 const clientsSection = document.querySelector(".clients-section");
