@@ -43,11 +43,9 @@ body::before {
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(28deg, transparent 0 42%, rgba(255, 44, 135, 0.13) 42.4% 42.9%, transparent 43.3%) 8% 13% / 280px 220px no-repeat,
-    linear-gradient(135deg, transparent 0 47%, rgba(39, 217, 255, 0.11) 47.4% 47.9%, transparent 48.3%) 78% 18% / 260px 230px no-repeat,
-    linear-gradient(62deg, transparent 0 48%, rgba(156, 91, 255, 0.1) 48.4% 48.9%, transparent 49.3%) 58% 82% / 360px 280px no-repeat,
-    conic-gradient(from 45deg at 50% 50%, transparent 0 24%, rgba(255, 44, 135, 0.1) 25% 26%, transparent 27% 49%, rgba(39, 217, 255, 0.08) 50% 51%, transparent 52% 100%) 18% 62% / 150px 150px no-repeat,
-    conic-gradient(from 18deg at 50% 50%, transparent 0 24%, rgba(39, 217, 255, 0.1) 25% 26%, transparent 27% 49%, rgba(255, 44, 135, 0.08) 50% 51%, transparent 52% 100%) 83% 68% / 178px 178px no-repeat,
+    linear-gradient(28deg, transparent calc(24% - 1.5px), rgba(255, 44, 135, 0.13) calc(24% - 0.5px) calc(24% + 0.5px), transparent calc(24% + 1.5px)),
+    linear-gradient(135deg, transparent calc(64% - 1.5px), rgba(39, 217, 255, 0.11) calc(64% - 0.5px) calc(64% + 0.5px), transparent calc(64% + 1.5px)),
+    linear-gradient(62deg, transparent calc(72% - 1.5px), rgba(156, 91, 255, 0.1) calc(72% - 0.5px) calc(72% + 0.5px), transparent calc(72% + 1.5px)),
     radial-gradient(circle at 74% 30%, transparent 0 54px, rgba(39, 217, 255, 0.09) 55px 56px, transparent 57px),
     radial-gradient(circle at 24% 78%, transparent 0 66px, rgba(255, 44, 135, 0.08) 67px 68px, transparent 69px);
   opacity: 0.95;
@@ -3135,3 +3133,6 @@ body::after {
   margin-left: -11px;
 }
 .trust-pill .trust-logos img:first-child { margin-left: 0; }
+
+/* Background lines run past the screen edges so they never look cut off */
+body::before { inset: -40px; }
