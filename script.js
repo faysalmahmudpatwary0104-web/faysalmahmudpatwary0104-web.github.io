@@ -533,7 +533,7 @@ if (tiltBox && canHover && !window.matchMedia("(prefers-reduced-motion: reduce)"
 
 // Mouse effects (desktop only): the main buttons lean toward the mouse.
 if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  document.querySelectorAll(".nav-cta, .primary-btn, .secondary-btn").forEach((btn) => {
+  document.querySelectorAll(".nav-cta, .mix-btn, .primary-btn, .secondary-btn").forEach((btn) => {
     btn.classList.add("magnetic");
     btn.addEventListener("mousemove", (event) => {
       const r = btn.getBoundingClientRect();
@@ -548,3 +548,134 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
     });
   });
 }
+
+/* ===== Hero: wall of videos, service cursors that light it up, typed intro ===== */
+(() => {
+  const hero = document.getElementById("mix");
+  if (!hero) return;
+  const VIDEOS = [
+    "U_V0atfRx0c", "1L2FHcH_LHc", "DVQ-1WSbkeU", "KxZzb-7wD0o", "EgPPzcu0wzc", "N-O1jLPbMfk", "Y-JMhch4830",
+    "xGZxFgjE52s", "tW2SKXyYe9M", "rOK8QrTnU_0", "OqAD6ss2xcU", "cv_I5rke4mo", "KWyScZdLW-w", "QS2aH_tI_Zc",
+    "ofJh11ncKw0", "vPgrJVbglh0", "GfDmt81WV_s", "jeiX-kyA9_M", "bvsx7e0n4Lc", "ePu_o6_JWys"
+  ];
+  // name, colour, x and y as a share of the hero, then x and y on phones
+  const TAGS = [
+    ["Talking Head", "#ff5c8a", 0.13, 0.4, 0.06, 0.42],
+    ["AI Fashion", "#7cf0c0", 0.8, 0.3, 0.59, 0.35],
+    ["2D Cartoon", "#ffd23f", 0.27, 0.56, 0.17, 0.53],
+    ["Podcast", "#6fc3ff", 0.69, 0.5, 0.5, 0.49],
+    ["Shorts & Reels", "#ff9a5c", 0.4, 0.2, 0.04, 0.3],
+    ["Video Ads", "#c9a4ff", 0.88, 0.47, 0.62, 0.43]
+  ];
+  const INTRO = "Hi, I'm Faysal. I turn raw footage into videos people watch to the end.";
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lit = hero.querySelector(".mix-lit");
+  const box = hero.querySelector(".mix-box");
+
+  hero.querySelectorAll(".mix-wall").forEach((wall) => {
+    for (let c = 0; c < 8; c += 1) {
+      const col = document.createElement("div");
+      col.className = "mix-col";
+      col.style.animationDuration = `${46 + ((c * 7) % 22)}s`;
+      const set = [0, 1, 2, 3, 4].map((i) => VIDEOS[(c * 5 + i + (c >> 2)) % VIDEOS.length]);
+      [...set, ...set].forEach((id) => {
+        const tile = document.createElement("i");
+        tile.dataset.video = id;
+        tile.style.backgroundImage = `url(assets/images/work/v${id}.webp)`;
+        col.append(tile);
+      });
+      wall.append(col);
+    }
+  });
+
+  const player = document.createElement("dialog");
+  player.className = "mix-player";
+  document.body.append(player);
+  player.addEventListener("click", () => player.close());
+  player.addEventListener("close", () => { player.innerHTML = ""; });
+  hero.addEventListener("click", (event) => {
+    const tile = event.target.closest("[data-video]");
+    if (!tile) return;
+    player.innerHTML = `<iframe src="https://www.youtube.com/embed/${tile.dataset.video}?autoplay=1&rel=0&playsinline=1" title="Video" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+    player.showModal();
+  });
+
+  const cursors = TAGS.map(([name, color, x, y, mx, my], i) => {
+    const el = document.createElement("div");
+    el.className = "mix-cur";
+    el.setAttribute("aria-hidden", "true");
+    el.style.setProperty("--c", color);
+    el.innerHTML = `<svg viewBox="0 0 18 18"><path d="M1 1l6 16 2.6-6.6L16 8z" fill="${color}"/></svg><em></em>`;
+    el.lastChild.textContent = name;
+    hero.append(el);
+    return { el, x, y, mx, my, i, ox: 0, oy: 0 };
+  });
+
+  let mouse = null;
+  let glowX = 0;
+  let glowY = 0;
+  let glowR = 0;
+  hero.addEventListener("pointermove", (event) => {
+    const r = hero.getBoundingClientRect();
+    const next = { x: event.clientX - r.left, y: event.clientY - r.top };
+    if (!mouse) { glowX = next.x; glowY = next.y; }
+    mouse = next;
+  });
+  ["pointerleave", "pointercancel"].forEach((type) => hero.addEventListener(type, () => { mouse = null; }));
+
+  let visible = false;
+  let raf = 0;
+  function draw(t) {
+    const w = hero.clientWidth;
+    const h = hero.clientHeight;
+    const phone = window.innerWidth <= 860;
+    const holes = cursors.map((c) => {
+      const swing = calm ? 0 : 1;
+      const x = w * (phone ? c.mx : c.x) + swing * Math.sin(t / (1500 + c.i * 210) + c.i) * (phone ? 12 : 46);
+      const y = h * (phone ? c.my : c.y) + swing * Math.cos(t / (1300 + c.i * 170) + c.i * 2) * (phone ? 10 : 34);
+      let pushX = 0;
+      let pushY = 0;
+      if (mouse) {
+        const dx = x - mouse.x;
+        const dy = y - mouse.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const force = Math.max(0, 150 - dist);
+        pushX = (dx / dist) * force;
+        pushY = (dy / dist) * force;
+      }
+      c.ox += (pushX - c.ox) * 0.12;
+      c.oy += (pushY - c.oy) * 0.12;
+      c.el.style.transform = `translate(${x + c.ox}px, ${y + c.oy}px)`;
+      return [phone ? 95 : 165, x + c.ox + 40, y + c.oy + 10];
+    });
+    if (mouse) {
+      glowX += (mouse.x - glowX) * 0.14;
+      glowY += (mouse.y - glowY) * 0.14;
+    }
+    glowR += ((mouse ? 250 : 0) - glowR) * 0.1;
+    if (glowR > 1) holes.push([glowR, glowX, glowY]);
+    lit.style.setProperty("--m", holes.map(([r, x, y]) => `radial-gradient(circle ${r.toFixed(0)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px, #000 45%, transparent 100%)`).join(","));
+    raf = visible ? requestAnimationFrame(draw) : 0;
+  }
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    hero.classList.toggle("is-off", !visible);
+    if (visible && !raf) raf = requestAnimationFrame(draw);
+  }).observe(hero);
+
+  if (calm) {
+    box.textContent = INTRO;
+    box.classList.add("is-done");
+  } else {
+    setTimeout(() => {
+      let n = 0;
+      const typing = setInterval(() => {
+        n += 1;
+        box.textContent = INTRO.slice(0, n);
+        if (n < INTRO.length) return;
+        clearInterval(typing);
+        setTimeout(() => box.classList.add("is-done"), 900);
+      }, 38);
+    }, 1300);
+  }
+})();
