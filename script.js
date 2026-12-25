@@ -593,7 +593,76 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
   document.body.append(player);
   player.addEventListener("click", () => player.close());
   player.addEventListener("close", () => { player.innerHTML = ""; });
+  // A round lens follows the pointer over the portrait and shows the armored version inside it.
+  // Touch screens have no hover, so there the lens drifts by itself and jumps to a touch.
+  const man = hero.querySelector(".mix-man");
+  const alt = hero.querySelector(".mix-alt");
+  const ring = document.createElement("div");
+  ring.className = "mix-ring";
+  hero.append(ring);
+  const drifts = window.matchMedia("(hover: none)").matches && !calm;
+  const lens = { x: 0, y: 0, r: 0, tx: 0, ty: 0, on: false, until: 0 };
+  function onMan(event, slack = 0) {
+    if (event.target.closest("a")) return false;
+    const r = man.getBoundingClientRect();
+    const u = Math.abs((event.clientX - r.left) / r.width - 0.5);
+    const v = (event.clientY - r.top) / r.height;
+    return v > -slack && v < 1 && u < (v < 0.42 ? 0.2 : 0.48) + slack;
+  }
+  function aimLens(event) {
+    const r = hero.getBoundingClientRect();
+    lens.tx = event.clientX - r.left;
+    lens.ty = event.clientY - r.top;
+    if (lens.r < 2) { lens.x = lens.tx; lens.y = lens.ty; }
+  }
+  hero.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse" && !onMan(event)) return;
+    lens.on = onMan(event, 0.12);
+    aimLens(event);
+    if (event.pointerType !== "mouse") lens.until = performance.now() + 2500;
+  });
+  hero.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" || !onMan(event)) return;
+    lens.on = true;
+    aimLens(event);
+    lens.until = performance.now() + 2500;
+  });
+  hero.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse") lens.on = false;
+  });
+  function drawLens(t) {
+    const mw = man.offsetWidth;
+    const mh = man.offsetHeight;
+    const left = man.offsetLeft - mw / 2;
+    const top = man.offsetTop;
+    if (lens.until && t > lens.until) { lens.until = 0; lens.on = false; }
+    if (drifts && !lens.until && t > 3000) {
+      lens.on = true;
+      lens.tx = left + mw * (0.5 + 0.2 * Math.sin(t / 1500));
+      lens.ty = top + mh * (0.64 + 0.1 * Math.sin(t / 2300));
+      if (lens.r < 2) { lens.x = lens.tx; lens.y = lens.ty; }
+    }
+    lens.x += (lens.tx - lens.x) * 0.22;
+    lens.y += (lens.ty - lens.y) * 0.22;
+    lens.r += ((lens.on ? mh * 0.23 : 0) - lens.r) * 0.16;
+    if (lens.r < 0.5) lens.r = 0;
+    const { x, y, r } = lens;
+    alt.style.clipPath = `circle(${r.toFixed(1)}px at ${(x - alt.offsetLeft + alt.offsetWidth / 2).toFixed(1)}px ${(y - alt.offsetTop).toFixed(1)}px)`;
+    // cut the same circle out of the portrait, so the two pictures never show through each other
+    const mask = r
+      ? `radial-gradient(circle at ${(x - left).toFixed(1)}px ${(y - top).toFixed(1)}px, transparent ${Math.max(0, r - 1).toFixed(1)}px, #000 ${r.toFixed(1)}px), linear-gradient(#000 80%, transparent 99%)`
+      : "";
+    man.style.webkitMaskImage = mask;
+    man.style.maskImage = mask;
+    man.style.webkitMaskComposite = mask ? "source-in" : "";
+    man.style.maskComposite = mask ? "intersect" : "";
+    ring.style.width = ring.style.height = `${(r * 2).toFixed(1)}px`;
+    ring.style.transform = `translate(${(x - r).toFixed(1)}px, ${(y - r).toFixed(1)}px)`;
+    ring.style.opacity = r > 4 ? 1 : 0;
+  }
+
   hero.addEventListener("click", (event) => {
+    if (onMan(event)) return;
     const tile = event.target.closest("[data-video]");
     if (!tile) return;
     player.innerHTML = `<iframe src="https://www.youtube.com/embed/${tile.dataset.video}?autoplay=1&rel=0&playsinline=1" title="Video" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
@@ -655,6 +724,7 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
     glowR += ((mouse ? 250 : 0) - glowR) * 0.1;
     if (glowR > 1) holes.push([glowR, glowX, glowY]);
     lit.style.setProperty("--m", holes.map(([r, x, y]) => `radial-gradient(circle ${r.toFixed(0)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px, #000 45%, transparent 100%)`).join(","));
+    drawLens(t);
     raf = visible ? requestAnimationFrame(draw) : 0;
   }
   new IntersectionObserver(([entry]) => {
