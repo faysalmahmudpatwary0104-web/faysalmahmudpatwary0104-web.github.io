@@ -1,29 +1,33 @@
+// Phones and tablets get a lighter version of the page: same look, far less work for the device.
+const lite = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+document.documentElement.classList.toggle("lite", lite);
+
 // Clients shown in the "My Clients" section. Put each logo in assets/images/clients/ and add one line here.
 // fit "cover": the artwork fills the tile (logos with their own background). fit "contain": logo sits on a white tile.
 // "bg" sets the tile colour behind a "contain" logo. "link" is optional. The section stays hidden while this list is empty.
 const CLIENTS = [
-  { name: "AeroPark", image: "assets/images/clients/aeropark.png", fit: "contain" },
-  { name: "Everzane Kitchen and Home", image: "assets/images/clients/everzane.png", fit: "contain" },
-  { name: "Digitafy", image: "assets/images/clients/digitafy.png", fit: "cover" },
-  { name: "AI Master Bangladesh", image: "assets/images/clients/ai-master-bangladesh.png", fit: "cover" },
-  { name: "", image: "assets/images/clients/client-portrait.png", fit: "cover" },
-  { name: "The Shine Club", image: "assets/images/clients/the-shine-club.png", fit: "cover" },
-  { name: "RihlaEdu", image: "assets/images/clients/rihla-edu.png", fit: "cover" },
-  { name: "TZ-USA", image: "assets/images/clients/tz-usa.png", fit: "contain" },
-  { name: "Viveren", image: "assets/images/clients/viveren.png", fit: "cover" },
-  { name: "InCredible AI", image: "assets/images/clients/incredible-ai.png", fit: "cover" },
-  { name: "1971 Co.", image: "assets/images/clients/1971-co.png", fit: "contain" },
-  { name: "Hikmah Studio", image: "assets/images/clients/hikmah-studio.png", fit: "cover" },
-  { name: "Ekdom Natural", image: "assets/images/clients/ekdom-natural.png", fit: "cover" },
-  { name: "", image: "assets/images/clients/importer-wholesaler.png", fit: "contain" },
-  { name: "Rifa International", image: "assets/images/clients/rifa-international.png", fit: "contain", bg: "#2d9cff" },
-  { name: "", image: "assets/images/clients/rl.png", fit: "contain" },
-  { name: "", image: "assets/images/clients/u-logo.png", fit: "cover" },
-  { name: "Smile Dental Care", image: "assets/images/clients/smile-dental-care.png", fit: "cover" },
-  { name: "English Healer", image: "assets/images/clients/english-healer.png", fit: "cover" },
-  { name: "Rahimanagar Device Sunnate Khatna Center", image: "assets/images/clients/rahimanagar-khatna-center.png", fit: "contain" },
-  { name: "Yolo Swimming", image: "assets/images/clients/yoloswimming.png", fit: "contain", bg: "#000000" },
-  { name: "Rahimanagar Dental Care", image: "assets/images/clients/rahimanagar-dental-care.png", fit: "contain" },
+  { name: "AeroPark", image: "assets/images/clients/aeropark.webp", fit: "contain" },
+  { name: "Everzane Kitchen and Home", image: "assets/images/clients/everzane.webp", fit: "contain" },
+  { name: "Digitafy", image: "assets/images/clients/digitafy.webp", fit: "cover" },
+  { name: "AI Master Bangladesh", image: "assets/images/clients/ai-master-bangladesh.webp", fit: "cover" },
+  { name: "", image: "assets/images/clients/client-portrait.webp", fit: "cover" },
+  { name: "The Shine Club", image: "assets/images/clients/the-shine-club.webp", fit: "cover" },
+  { name: "RihlaEdu", image: "assets/images/clients/rihla-edu.webp", fit: "cover" },
+  { name: "TZ-USA", image: "assets/images/clients/tz-usa.webp", fit: "contain" },
+  { name: "Viveren", image: "assets/images/clients/viveren.webp", fit: "cover" },
+  { name: "InCredible AI", image: "assets/images/clients/incredible-ai.webp", fit: "cover" },
+  { name: "1971 Co.", image: "assets/images/clients/1971-co.webp", fit: "contain" },
+  { name: "Hikmah Studio", image: "assets/images/clients/hikmah-studio.webp", fit: "cover" },
+  { name: "Ekdom Natural", image: "assets/images/clients/ekdom-natural.webp", fit: "cover" },
+  { name: "", image: "assets/images/clients/importer-wholesaler.webp", fit: "contain" },
+  { name: "Rifa International", image: "assets/images/clients/rifa-international.webp", fit: "contain", bg: "#2d9cff" },
+  { name: "", image: "assets/images/clients/rl.webp", fit: "contain" },
+  { name: "", image: "assets/images/clients/u-logo.webp", fit: "cover" },
+  { name: "Smile Dental Care", image: "assets/images/clients/smile-dental-care.webp", fit: "cover" },
+  { name: "English Healer", image: "assets/images/clients/english-healer.webp", fit: "cover" },
+  { name: "Rahimanagar Device Sunnate Khatna Center", image: "assets/images/clients/rahimanagar-khatna-center.webp", fit: "contain" },
+  { name: "Yolo Swimming", image: "assets/images/clients/yoloswimming.webp", fit: "contain", bg: "#000000" },
+  { name: "Rahimanagar Dental Care", image: "assets/images/clients/rahimanagar-dental-care.webp", fit: "contain" },
 ];
 
 const clientsSection = document.querySelector(".clients-section");
@@ -39,6 +43,8 @@ if (clientsSection && clientsGrid && CLIENTS.length) {
       card.rel = "noopener noreferrer";
     }
     const logo = document.createElement("img");
+    logo.loading = "lazy";
+    logo.decoding = "async";
     logo.src = client.image;
     logo.alt = copy ? "" : client.name ? client.name + " logo" : "Client";
     if (client.name) card.title = client.name;
@@ -135,7 +141,18 @@ if (document.fonts) {
   document.fonts.ready.then(resetMarquee);
 }
 
-window.addEventListener("resize", resetMarquee);
+// Phones fire "resize" every time the address bar slides in or out while scrolling.
+// Only a change of width needs the rows rebuilt.
+function onWidthChange(callback) {
+  let width = window.innerWidth;
+  window.addEventListener("resize", () => {
+    if (window.innerWidth === width) return;
+    width = window.innerWidth;
+    callback();
+  });
+}
+
+onWidthChange(resetMarquee);
 
 const portfolioTabs = document.querySelectorAll(".portfolio-tab");
 const portfolioMarquee = document.querySelector(".portfolio-marquee");
@@ -151,6 +168,42 @@ if (portfolioGridTwo) {
   portfolioGrid.after(portfolioGridTwo);
 }
 
+// On phones a card is only a picture; the YouTube player loads in the card that is tapped.
+function makeLiteCard(card, frame) {
+  const id = frame.dataset.src.match(/embed\/([^?]+)/)[1];
+  const poster = document.createElement("button");
+  poster.type = "button";
+  poster.className = "card-poster";
+  poster.setAttribute("aria-label", "Play video: " + frame.title);
+  const img = document.createElement("img");
+  img.alt = "";
+  img.loading = "lazy";
+  img.decoding = "async";
+  const fallback = () => {
+    img.onload = img.onerror = null;
+    img.src = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+  };
+  img.onerror = fallback;
+  // YouTube answers with a tiny grey picture when the large one does not exist
+  img.onload = () => { if (img.naturalWidth <= 120) fallback(); };
+  img.src = `https://i.ytimg.com/vi_webp/${id}/maxresdefault.webp`;
+  const play = document.createElement("span");
+  play.className = "about-play";
+  poster.append(img, play);
+  frame.remove();
+  card.appendChild(poster);
+  poster.addEventListener("click", () => {
+    stopLiteCards();
+    frame.src = frame.dataset.src + "&autoplay=1";
+    card.appendChild(frame);
+    portfolioMarquee.classList.add("is-paused");
+  });
+}
+
+function stopLiteCards() {
+  portfolioMarquee.querySelectorAll(".card-poster + iframe").forEach((frame) => frame.remove());
+}
+
 // Fills one sliding row with enough copies of its cards to loop without a gap.
 function fillPortfolioRow(grid, cards) {
   grid.innerHTML = "";
@@ -164,9 +217,14 @@ function fillPortfolioRow(grid, cards) {
       const clone = card.cloneNode(true);
       clone.classList.remove("is-hidden");
       const frame = clone.querySelector("iframe");
-      const wide = frame && WIDE_VIDEOS.some((id) => frame.src.includes("/embed/" + id));
+      const wide = frame && WIDE_VIDEOS.some((id) => frame.dataset.src.includes("/embed/" + id));
       clone.classList.add(wide ? "is-wide" : "is-tall");
-      if (frame) frame.loading = "lazy";
+      if (frame && lite) {
+        makeLiteCard(clone, frame);
+      } else if (frame) {
+        frame.loading = "lazy";
+        frame.src = frame.dataset.src;
+      }
       group.appendChild(clone);
     });
     return group;
@@ -219,17 +277,26 @@ portfolioTabs.forEach((tab) => {
 
 if (portfolioMarquee) {
   portfolioMarquee.addEventListener("pointerdown", (event) => {
-    if (event.target.closest(".project-card")) {
+    if (!lite && event.target.closest(".project-card")) {
       portfolioMarquee.classList.add("is-paused");
     }
   });
 
   portfolioMarquee.addEventListener("focusin", () => {
-    portfolioMarquee.classList.add("is-paused");
+    if (!lite) portfolioMarquee.classList.add("is-paused");
   });
+
+  // Phones: leaving the section closes the open player and lets the rows slide again.
+  if (lite && "IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting || document.fullscreenElement) return;
+      stopLiteCards();
+      portfolioMarquee.classList.remove("is-paused");
+    }).observe(portfolioMarquee);
+  }
 }
 
-window.addEventListener("resize", () => {
+onWidthChange(() => {
   const activeTab = document.querySelector(".portfolio-tab.active");
   if (activeTab) {
     renderPortfolio(activeTab.dataset.filter);
@@ -581,7 +648,7 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
       [...set, ...set].forEach((id) => {
         const tile = document.createElement("i");
         tile.dataset.video = id;
-        tile.style.backgroundImage = `url(assets/images/work/v${id}.webp)`;
+        tile.style.backgroundImage = `url(assets/images/work/${lite && wall.classList.contains("mix-dim") ? "dim/" : ""}v${id}.webp)`;
         col.append(tile);
       });
       wall.append(col);
@@ -600,6 +667,28 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
   const ring = document.createElement("div");
   ring.className = "mix-ring";
   hero.append(ring);
+  // Phones: a round window that only slides, with the armored picture sliding the other way inside it,
+  // so the browser moves two finished layers instead of redrawing both pictures on every frame.
+  const pane = document.createElement("div");
+  if (lite) {
+    pane.className = "mix-lens";
+    pane.append(alt);
+    hero.append(pane);
+    ring.remove();
+  }
+  let size = null;
+  const measure = () => {
+    size = {
+      w: hero.clientWidth, h: hero.clientHeight,
+      mw: man.offsetWidth, mh: man.offsetHeight, ml: man.offsetLeft, mt: man.offsetTop
+    };
+    if (!lite || !size.mh) return;
+    const side = Math.round(size.mh * 0.46);
+    pane.style.width = pane.style.height = side + "px";
+    alt.style.height = size.mh + "px";
+  };
+  new ResizeObserver(() => { size = null; }).observe(hero);
+  man.addEventListener("load", () => { size = null; });
   const drifts = window.matchMedia("(hover: none)").matches && !calm;
   const lens = { x: 0, y: 0, r: 0, tx: 0, ty: 0, on: false, until: 0 };
   function onMan(event, slack = 0) {
@@ -631,10 +720,9 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
     if (event.pointerType === "mouse") lens.on = false;
   });
   function drawLens(t) {
-    const mw = man.offsetWidth;
-    const mh = man.offsetHeight;
-    const left = man.offsetLeft - mw / 2;
-    const top = man.offsetTop;
+    const { mw, mh } = size;
+    const left = size.ml - mw / 2;
+    const top = size.mt;
     if (lens.until && t > lens.until) { lens.until = 0; lens.on = false; }
     if (drifts && !lens.until && t > 3000) {
       lens.on = true;
@@ -647,6 +735,13 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
     lens.r += ((lens.on ? mh * 0.23 : 0) - lens.r) * 0.16;
     if (lens.r < 0.5) lens.r = 0;
     const { x, y, r } = lens;
+    if (lite) {
+      const full = Math.round(mh * 0.46) / 2;
+      const altWidth = (mh * 750) / 830;
+      pane.style.transform = `translate3d(${(x - full).toFixed(1)}px, ${(y - full).toFixed(1)}px, 0) scale(${(r / full).toFixed(3)})`;
+      alt.style.transform = `translate3d(${(size.ml - altWidth / 2 - x + full).toFixed(1)}px, ${(top - y + full).toFixed(1)}px, 0)`;
+      return;
+    }
     alt.style.clipPath = `circle(${r.toFixed(1)}px at ${(x - alt.offsetLeft + alt.offsetWidth / 2).toFixed(1)}px ${(y - alt.offsetTop).toFixed(1)}px)`;
     // cut the same circle out of the portrait, so the two pictures never show through each other
     const mask = r
@@ -681,10 +776,11 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
   });
 
   let mouse = null;
+  let holesFor = "";
   let glowX = 0;
   let glowY = 0;
   let glowR = 0;
-  hero.addEventListener("pointermove", (event) => {
+  if (!lite) hero.addEventListener("pointermove", (event) => {
     const r = hero.getBoundingClientRect();
     const next = { x: event.clientX - r.left, y: event.clientY - r.top };
     if (!mouse) { glowX = next.x; glowY = next.y; }
@@ -695,8 +791,8 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
   let visible = false;
   let raf = 0;
   function draw(t) {
-    const w = hero.clientWidth;
-    const h = hero.clientHeight;
+    if (!size) measure();
+    const { w, h } = size;
     const phone = window.innerWidth <= 860;
     const holes = cursors.map((c) => {
       const swing = calm ? 0 : 1;
@@ -714,7 +810,9 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
       }
       c.ox += (pushX - c.ox) * 0.12;
       c.oy += (pushY - c.oy) * 0.12;
-      c.el.style.transform = `translate(${x + c.ox}px, ${y + c.oy}px)`;
+      c.el.style.transform = `translate3d(${x + c.ox}px, ${y + c.oy}px, 0)`;
+      // on phones the lit windows stay put, so their mask is drawn once
+      if (lite) return [phone ? 95 : 165, w * (phone ? c.mx : c.x) + 40, h * (phone ? c.my : c.y) + 10];
       return [phone ? 95 : 165, x + c.ox + 40, y + c.oy + 10];
     });
     if (mouse) {
@@ -723,7 +821,8 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
     }
     glowR += ((mouse ? 250 : 0) - glowR) * 0.1;
     if (glowR > 1) holes.push([glowR, glowX, glowY]);
-    lit.style.setProperty("--m", holes.map(([r, x, y]) => `radial-gradient(circle ${r.toFixed(0)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px, #000 45%, transparent 100%)`).join(","));
+    const nextHoles = holes.map(([r, x, y]) => `radial-gradient(circle ${r.toFixed(0)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px, #000 45%, transparent 100%)`).join(",");
+    if (nextHoles !== holesFor) { holesFor = nextHoles; lit.style.setProperty("--m", nextHoles); }
     drawLens(t);
     raf = visible ? requestAnimationFrame(draw) : 0;
   }
