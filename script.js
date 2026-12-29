@@ -169,7 +169,7 @@ if (portfolioGridTwo) {
 }
 
 // A card starts as a picture. Phones: the YouTube player loads in the card that is tapped.
-// Computers: the first tab loads all its players with the page, another tab when it is opened (see loadPlayers).
+// Computers: the players of the open tab load behind the pictures (see loadPlayers).
 function makeLiteCard(card, frame) {
   const id = frame.dataset.src.match(/embed\/([^?]+)/)[1];
   const poster = document.createElement("button");
@@ -197,11 +197,11 @@ function makeLiteCard(card, frame) {
     poster.tabIndex = -1;
     card.loadPlayer = () => {
       if (frame.isConnected) return;
-      frame.loading = "eager"; // all together, not one by one as they slide in
+      card.started = performance.now();
+      frame.loading = "eager";
       frame.addEventListener("load", () => {
         card.classList.add("is-ready");
-        // the mouse was already waiting on this card
-        [0, 500].forEach((ms) => setTimeout(() => card.classList.contains("is-active") && playOnHover(frame), ms));
+        if (card.classList.contains("is-active")) askToPlay(card, frame);
       });
       frame.src = frame.dataset.src;
       card.appendChild(frame);
@@ -216,20 +216,98 @@ function makeLiteCard(card, frame) {
   });
 }
 
-// Loads all players of the open tab together, once the page itself has loaded.
+// Gets the videos of the open tab ready behind their pictures, once the page itself has loaded.
+// YouTube builds its players one after another, so asking for all at once makes every one of them late:
+// a few at a time, the cards in view first, the ones at the side before they slide in. A loaded player
+// still has to fetch its video, so each one plays for a moment, silent and hidden, and stops again.
 let pageLoaded = false;
+let playersTimer = 0;
 function loadPlayers() {
+  clearInterval(playersTimer);
   if (lite || !pageLoaded) return;
   const cards = [...portfolioMarquee.querySelectorAll(".project-card")].filter((card) => card.loadPlayer);
-  const onScreen = (card) => {
-    const box = card.getBoundingClientRect();
-    return box.right > 0 && box.left < window.innerWidth;
+  if (!canHover) return cards.forEach((card) => card.loadPlayer());
+  const step = () => {
+    const open = cards.filter((card) => card.isConnected && !card.prepared);
+    if (!open.length) return clearInterval(playersTimer);
+    const now = performance.now();
+    let busy = 0;
+    open.forEach((card) => {
+      if (!card.started) return;
+      if (now - card.started > 9000) card.prepared = true; // no answer: leave it
+      else {
+        busy += 1;
+        if (card.classList.contains("is-ready")) prepareOnce(card.querySelector("iframe"));
+      }
+    });
+    // the card under the mouse goes before all others
+    if (open.some((card) => card.classList.contains("is-active"))) return;
+    const width = window.innerWidth;
+    const waiting = [];
+    open.forEach((card) => {
+      if (card.started) return;
+      const box = card.getBoundingClientRect();
+      const outside = Math.max(0, -box.right, box.left - width);
+      if (outside < 700) waiting.push([outside ? width + outside : Math.abs(box.left + box.width / 2 - width / 2), outside, card]);
+    });
+    waiting.sort((a, b) => a[0] - b[0]);
+    for (const [, outside, card] of waiting) {
+      if (busy >= (outside ? 1 : 4)) break;
+      busy += 1;
+      card.loadPlayer();
+    }
   };
-  // the cards in view first, the copies waiting at the side right after them
-  const later = cards.filter((card) => !onScreen(card));
-  cards.forEach((card) => { if (!later.includes(card)) card.loadPlayer(); });
-  setTimeout(() => later.forEach((card) => { if (card.isConnected) card.loadPlayer(); }), 700);
+  playersTimer = setInterval(step, 150);
+  step();
 }
+
+function prepareOnce(frame) {
+  if (frame.parentElement.classList.contains("is-active")) return;
+  listenToPlayer(frame);
+  sendToPlayer(frame, "mute");
+  sendToPlayer(frame, "playVideo");
+}
+
+function listenToPlayer(frame) {
+  frame.contentWindow.postMessage(JSON.stringify({ event: "listening" }), "*");
+  sendToPlayer(frame, "addEventListener", ["onStateChange"]);
+}
+
+// Repeats until the player says that it plays: a player that is still starting ignores the first call.
+function askToPlay(card, frame) {
+  clearInterval(card.asking);
+  card.running = false;
+  let tries = 0;
+  const ask = () => {
+    if (!card.classList.contains("is-active") || card.running || tries > 60) return clearInterval(card.asking);
+    if (!frame || !card.classList.contains("is-ready")) return;
+    tries += 1;
+    listenToPlayer(frame);
+    playOnHover(frame);
+    if (tries === 15) card.classList.add("is-playing"); // no answer: show the player itself
+  };
+  card.asking = setInterval(ask, 200);
+  ask();
+  // a prepared video runs at once, YouTube only reports it some 0.3 s later
+  if (card.warm) setTimeout(() => card.classList.contains("is-active") && card.classList.add("is-playing"), 60);
+}
+
+// The picture makes way when YouTube says that the video really plays.
+if (!lite) window.addEventListener("message", (event) => {
+  if (!/youtube\.com$/.test(event.origin)) return;
+  let data = null;
+  try { data = JSON.parse(event.data); } catch { return; }
+  const state = data.event === "onStateChange" ? data.info : data.info && data.info.playerState;
+  if (state !== 1) return;
+  const frame = [...portfolioMarquee.querySelectorAll("iframe")].find((item) => item.contentWindow === event.source);
+  if (!frame || !canHover) return;
+  const card = frame.parentElement;
+  card.prepared = card.warm = true;
+  if (card.classList.contains("is-active")) {
+    card.running = true;
+    card.classList.add("is-playing");
+  } else sendToPlayer(frame, "pauseVideo");
+});
 
 function stopLiteCards() {
   portfolioMarquee.querySelectorAll(".card-poster + iframe").forEach((frame) => frame.remove());
@@ -534,13 +612,14 @@ if (canHover) {
   const setActive = (card) => {
     if (card === active) return;
     if (active) {
-      active.classList.remove("is-active");
+      active.classList.remove("is-active", "is-playing");
       sendToPlayer(active.querySelector("iframe"), "pauseVideo");
     }
     active = card;
     if (!card) return;
     card.classList.add("is-active");
-    playOnHover(card.querySelector("iframe"));
+    if (card.loadPlayer) card.loadPlayer();
+    askToPlay(card, card.querySelector("iframe"));
   };
   document.addEventListener("mouseover", (event) => {
     if (document.fullscreenElement) return;

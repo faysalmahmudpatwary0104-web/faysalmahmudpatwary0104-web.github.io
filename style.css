@@ -3285,10 +3285,10 @@ html:not(.lite)::before {
 html:not(.lite) body::before { will-change: transform; }
 html:not(.lite) body::after { filter: none; will-change: transform; }
 html:not(.lite) .navbar { backdrop-filter: none; background: rgba(20, 17, 32, 0.93); }
-/* the picture covers the player until the mouse is on the card: a player that was never on the screen is black */
+/* the picture covers the player until the video plays: a player that was never on the screen is black */
 html:not(.lite) .card-poster { z-index: 1; }
 @media (hover: hover) {
-  html:not(.lite) .is-ready.is-active > .card-poster { opacity: 0; pointer-events: none; transition: opacity 0.2s 0.15s; }
+  html:not(.lite) .is-ready.is-playing > .card-poster { opacity: 0; pointer-events: none; }
 }
 @media not all and (hover: hover) {
   html:not(.lite) .is-ready > .card-poster { opacity: 0; pointer-events: none; }
