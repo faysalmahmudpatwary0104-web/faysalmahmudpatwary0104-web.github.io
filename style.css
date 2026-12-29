@@ -3285,6 +3285,10 @@ html:not(.lite)::before {
 html:not(.lite) body::before { will-change: transform; }
 html:not(.lite) body::after { filter: none; will-change: transform; }
 html:not(.lite) .navbar { backdrop-filter: none; background: rgba(20, 17, 32, 0.93); }
-/* waiting players stay hidden behind the picture, so the browser does not have to draw them */
+/* the picture stays until the player behind it has loaded */
 html:not(.lite) .card-poster + iframe { visibility: hidden; }
-html:not(.lite) .is-playing > .card-poster + iframe { visibility: visible; }
+html:not(.lite) .is-ready > .card-poster + iframe { visibility: visible; }
+@media (hover: hover) {
+  html:not(.lite) .is-ready > .card-poster { z-index: 1; opacity: 0; }
+  html:not(.lite) .is-ready.is-active > .card-poster { pointer-events: none; }
+}
