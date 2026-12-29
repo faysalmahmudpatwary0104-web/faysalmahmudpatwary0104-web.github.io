@@ -206,44 +206,61 @@ function makeLiteCard(card, frame) {
 
   let ready = false;
   let hovered = false;
+  let primed = false;
   let wait = 0;
+  let asking = 0;
   card.loadPlayer = () => {
     if (frame.isConnected) return;
     frame.src = frame.dataset.src;
     card.appendChild(frame);
   };
+  card.isPrimed = () => primed;
   const play = (muted) => {
     sendToPlayer(frame, muted ? "mute" : "unMute");
     if (!muted) sendToPlayer(frame, "setVolume", [100]);
     sendToPlayer(frame, "playVideo");
     hideSubtitles(frame);
   };
-  // Ask until the player reports that it plays; the picture stays on top until then.
-  let asking = 0;
-  const show = () => {
+  // Asks the player to play until it reports that it does. Without the mouse on the card it plays
+  // for a moment, silent and hidden, and stops again: the video is then downloaded and starts at once.
+  const run = () => {
     clearInterval(asking);
     let tries = 0;
     const ask = () => {
       tries += 1;
-      if (!hovered || card.classList.contains("is-playing") || tries > 20) return clearInterval(asking);
+      if (!frame.isConnected || tries > 20 || (hovered ? card.classList.contains("is-playing") : primed)) {
+        primed = true;
+        clearInterval(asking);
+        return;
+      }
       sendToPlayer(frame, "addEventListener", ["onStateChange"]);
       frame.contentWindow.postMessage(JSON.stringify({ event: "listening" }), "*");
-      play(!soundAllowed());
-      if (tries === 10) card.classList.add("is-playing"); // no answer: show the player itself
+      play(!hovered || !soundAllowed());
+      if (hovered && tries === 14) card.classList.add("is-playing"); // no answer: show the player itself
     };
-    asking = setInterval(ask, 400);
+    asking = setInterval(ask, 300);
     ask();
+  };
+  card.onPlaying = () => {
+    if (hovered) {
+      card.classList.add("is-playing");
+      hideSubtitles(frame);
+    } else {
+      sendToPlayer(frame, "pauseVideo");
+    }
+    primed = true;
   };
   frame.addEventListener("load", () => {
     ready = true;
-    if (hovered) show();
+    run();
   });
   card.addEventListener("mouseenter", () => {
+    // a mouse that only passes by does not start a player that still has to load
     wait = setTimeout(() => {
       hovered = true;
       card.loadPlayer();
-      if (ready) show();
-    }, 120);
+      if (ready) run();
+    }, primed ? 0 : 80);
   });
   card.addEventListener("mouseleave", () => {
     clearTimeout(wait);
@@ -256,25 +273,23 @@ function makeLiteCard(card, frame) {
   poster.addEventListener("click", () => {
     hovered = true;
     card.loadPlayer();
-    if (ready) show();
+    if (ready) run();
   });
 }
 
-// The hovered card swaps its picture for the player once YouTube says the video is playing.
+// YouTube tells the page when a player really plays.
 if (!lite) window.addEventListener("message", (event) => {
   if (!/youtube\.com$/.test(event.origin)) return;
-  const frame = document.querySelector(".project-card:hover iframe");
-  if (!frame || event.source !== frame.contentWindow) return;
   let data = null;
   try { data = JSON.parse(event.data); } catch { return; }
   const state = data.event === "onStateChange" ? data.info : data.info && data.info.playerState;
   if (state !== 1) return;
-  frame.parentElement.classList.add("is-playing");
-  hideSubtitles(frame);
+  const frame = [...portfolioMarquee.querySelectorAll("iframe")].find((item) => item.contentWindow === event.source);
+  if (frame) frame.parentElement.onPlaying();
 });
 
 // Loads the players of the open tab: every card on the screen, and the rest just before they slide in.
-// They start a moment apart, so the page never stalls.
+// Only a few get ready at the same time, so the page never stalls.
 let playersWanted = false;
 let playersTimer = 0;
 let playersNear = null;
@@ -283,6 +298,7 @@ function loadPlayers() {
   if (playersNear) playersNear.disconnect();
   if (lite || !playersWanted) return;
   const queue = [];
+  let busy = [];
   playersNear = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       if (!entry.isIntersecting) return;
@@ -292,10 +308,12 @@ function loadPlayers() {
   }, { root: portfolioMarquee, rootMargin: "0px 120px" });
   portfolioMarquee.querySelectorAll(".project-card").forEach((card) => playersNear.observe(card));
   playersTimer = setInterval(() => {
-    const box = portfolioMarquee.getBoundingClientRect();
-    if (!queue.length || box.bottom < 0 || box.top > window.innerHeight) return;
-    queue.shift().loadPlayer();
-  }, 180);
+    busy = busy.filter((item) => !item.card.isPrimed() && performance.now() - item.since < 5000);
+    if (!queue.length || busy.length >= 3 || portfolioMarquee.getBoundingClientRect().bottom < 0) return;
+    const card = queue.shift();
+    card.loadPlayer();
+    busy.push({ card, since: performance.now() });
+  }, 120);
 }
 
 function stopLiteCards() {
@@ -373,14 +391,15 @@ portfolioTabs.forEach((tab) => {
 });
 
 if (portfolioMarquee) {
+  // Computers: get the videos ready while the visitor is still at the top of the page.
   if (!lite && "IntersectionObserver" in window) {
-    const reach = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      reach.disconnect();
+    const begin = () => {
+      if (playersWanted) return;
       playersWanted = true;
       loadPlayers();
-    });
-    [document.getElementById("services"), portfolioMarquee].forEach((el) => el && reach.observe(el));
+    };
+    window.addEventListener("load", () => setTimeout(begin, 3000));
+    window.addEventListener("scroll", begin, { once: true, passive: true });
   }
 
   // Phones: leaving the section closes the open player and lets the rows slide again.
