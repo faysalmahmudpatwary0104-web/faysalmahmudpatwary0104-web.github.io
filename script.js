@@ -169,7 +169,7 @@ if (portfolioGridTwo) {
 }
 
 // A card starts as a picture. Phones: the YouTube player loads in the card that is tapped.
-// Computers: the players of a tab load together when the visitor opens that tab (see loadPlayers).
+// Computers: the first tab loads all its players with the page, another tab when it is opened (see loadPlayers).
 function makeLiteCard(card, frame) {
   const id = frame.dataset.src.match(/embed\/([^?]+)/)[1];
   const poster = document.createElement("button");
@@ -188,14 +188,16 @@ function makeLiteCard(card, frame) {
   img.onerror = nextPicture;
   img.onload = () => { if (img.naturalWidth <= 120) nextPicture(); };
   nextPicture();
-  poster.append(img);
+  const badge = document.createElement("span");
+  badge.className = "about-play";
+  poster.append(img, badge);
   frame.remove();
   card.appendChild(poster);
   if (!lite) {
     poster.tabIndex = -1;
     card.loadPlayer = () => {
       if (frame.isConnected) return;
-      frame.loading = "lazy";
+      frame.loading = "eager"; // all together, not one by one as they slide in
       frame.addEventListener("load", () => {
         card.classList.add("is-ready");
         // the mouse was already waiting on this card
@@ -206,9 +208,6 @@ function makeLiteCard(card, frame) {
     };
     return;
   }
-  const play = document.createElement("span");
-  play.className = "about-play";
-  poster.append(play);
   poster.addEventListener("click", () => {
     stopLiteCards();
     frame.src = frame.dataset.src + "&autoplay=1";
@@ -217,11 +216,19 @@ function makeLiteCard(card, frame) {
   });
 }
 
-// Loads all players of the open tab, once the visitor has reached the portfolio.
-let portfolioReached = false;
+// Loads all players of the open tab together, once the page itself has loaded.
+let pageLoaded = false;
 function loadPlayers() {
-  if (lite || !portfolioReached) return;
-  portfolioMarquee.querySelectorAll(".project-card").forEach((card) => card.loadPlayer && card.loadPlayer());
+  if (lite || !pageLoaded) return;
+  const cards = [...portfolioMarquee.querySelectorAll(".project-card")].filter((card) => card.loadPlayer);
+  const onScreen = (card) => {
+    const box = card.getBoundingClientRect();
+    return box.right > 0 && box.left < window.innerWidth;
+  };
+  // the cards in view first, the copies waiting at the side right after them
+  const later = cards.filter((card) => !onScreen(card));
+  cards.forEach((card) => { if (!later.includes(card)) card.loadPlayer(); });
+  setTimeout(() => later.forEach((card) => { if (card.isConnected) card.loadPlayer(); }), 700);
 }
 
 function stopLiteCards() {
@@ -309,16 +316,10 @@ if (portfolioMarquee) {
     if (!lite) portfolioMarquee.classList.add("is-paused");
   });
 
-  // Computers: the first tab counts as opened when its videos come on the screen.
-  if (!lite) {
-    const reached = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      reached.disconnect();
-      portfolioReached = true;
-      loadPlayers();
-    });
-    reached.observe(portfolioMarquee);
-  }
+  window.addEventListener("load", () => {
+    pageLoaded = true;
+    loadPlayers();
+  });
 
   // Phones: leaving the section closes the open player and lets the rows slide again.
   if (lite && "IntersectionObserver" in window) {
