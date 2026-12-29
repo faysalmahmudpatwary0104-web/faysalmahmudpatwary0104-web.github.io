@@ -3166,7 +3166,9 @@ body::before { inset: -40px; }
 /* the hero has no hard bottom edge: wall, shade and portrait all fade into the page background */
 .mix-bg { position: absolute; inset: 0; overflow: hidden; background: #08070e; -webkit-mask: linear-gradient(#000 50%, transparent 97%); mask: linear-gradient(#000 50%, transparent 97%); }
 .mix-wall { position: absolute; inset: -22% -8%; display: grid; grid-template-columns: repeat(8, 1fr); gap: 14px; transform: rotate(-8deg); }
-.mix-dim { filter: grayscale(1) brightness(0.27); pointer-events: none; }
+/* its pictures are saved already dark and grey (work/dim), a live filter over a moving wall is slow */
+.mix-dim { pointer-events: none; }
+.mix-dim i { background-color: #070609; }
 .mix-lit { position: absolute; inset: 0; -webkit-mask: var(--m, linear-gradient(transparent, transparent)); mask: var(--m, linear-gradient(transparent, transparent)); }
 .mix-col { display: flex; flex-direction: column; gap: 14px; animation: mix-up 60s linear infinite; }
 .mix-col:nth-child(even) { animation-direction: reverse; }
@@ -3253,8 +3255,6 @@ body::before { inset: -40px; }
 }
 .lite .navbar { backdrop-filter: none; background: rgba(13, 11, 24, 0.94); }
 .lite .trust-pill, .lite .section-pill { backdrop-filter: none; }
-.lite .mix-dim { filter: none; }
-.lite .mix-dim i { background-color: #070609; }
 .lite .mix-lens { position: absolute; z-index: 5; left: 0; top: 0; overflow: hidden; border-radius: 50%; background: #0b0912; box-shadow: 0 0 0 1.5px #ff5c8a; transform: scale(0); will-change: transform; pointer-events: none; }
 .lite .mix-alt { left: 0; top: 0; bottom: auto; clip-path: none; transform: none; will-change: transform; }
 .card-poster { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: #08070f; cursor: pointer; }
@@ -3263,3 +3263,28 @@ body::before { inset: -40px; }
 .card-poster .about-play::after { left: 17px; top: 13px; border-width: 9px 0 9px 14px; }
 .card-poster + iframe { position: absolute; inset: 0; }
 .portfolio-grid .project-card { position: relative; }
+
+/* ===== Computers: same look, without the effects the browser had to redraw on every frame ===== */
+html { background: #0a0611; }
+html:not(.lite) body { background: none; }
+html:not(.lite)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background:
+    linear-gradient(135deg, rgba(255, 44, 135, 0.07) 0 1px, transparent 1px 118px),
+    linear-gradient(45deg, rgba(39, 217, 255, 0.045) 0 1px, transparent 1px 126px),
+    radial-gradient(circle at 16% 18%, rgba(255, 44, 135, 0.12), transparent 22%),
+    radial-gradient(circle at 82% 20%, rgba(39, 217, 255, 0.09), transparent 18%),
+    radial-gradient(circle at 66% 78%, rgba(153, 67, 255, 0.12), transparent 22%),
+    linear-gradient(160deg, #0d0714 0%, #07050d 47%, #120817 100%);
+  will-change: transform;
+  pointer-events: none;
+}
+html:not(.lite) body::before { will-change: transform; }
+html:not(.lite) body::after { filter: none; will-change: transform; }
+html:not(.lite) .navbar { backdrop-filter: none; background: rgba(20, 17, 32, 0.93); }
+/* waiting players stay hidden behind the picture, so the browser does not have to draw them */
+html:not(.lite) .card-poster + iframe { visibility: hidden; }
+html:not(.lite) .is-playing > .card-poster + iframe { visibility: visible; }

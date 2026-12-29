@@ -168,7 +168,9 @@ if (portfolioGridTwo) {
   portfolioGrid.after(portfolioGridTwo);
 }
 
-// On phones a card is only a picture; the YouTube player loads in the card that is tapped.
+// A card shows a picture. Phones: the YouTube player loads in the card that is tapped.
+// Computers: all players load behind the pictures once the visitor reaches Services (see loadPlayers),
+// so a hovered card plays at once.
 function makeLiteCard(card, frame) {
   const id = frame.dataset.src.match(/embed\/([^?]+)/)[1];
   const poster = document.createElement("button");
@@ -187,17 +189,113 @@ function makeLiteCard(card, frame) {
   // YouTube answers with a tiny grey picture when the large one does not exist
   img.onload = () => { if (img.naturalWidth <= 120) fallback(); };
   img.src = `https://i.ytimg.com/vi_webp/${id}/maxresdefault.webp`;
-  const play = document.createElement("span");
-  play.className = "about-play";
-  poster.append(img, play);
+  const badge = document.createElement("span");
+  badge.className = "about-play";
+  poster.append(img, badge);
   frame.remove();
   card.appendChild(poster);
-  poster.addEventListener("click", () => {
-    stopLiteCards();
-    frame.src = frame.dataset.src + "&autoplay=1";
+  if (lite) {
+    poster.addEventListener("click", () => {
+      stopLiteCards();
+      frame.src = frame.dataset.src + "&autoplay=1";
+      card.appendChild(frame);
+      portfolioMarquee.classList.add("is-paused");
+    });
+    return;
+  }
+
+  let ready = false;
+  let hovered = false;
+  let wait = 0;
+  card.loadPlayer = () => {
+    if (frame.isConnected) return;
+    frame.src = frame.dataset.src;
     card.appendChild(frame);
-    portfolioMarquee.classList.add("is-paused");
+  };
+  const play = (muted) => {
+    sendToPlayer(frame, muted ? "mute" : "unMute");
+    if (!muted) sendToPlayer(frame, "setVolume", [100]);
+    sendToPlayer(frame, "playVideo");
+    hideSubtitles(frame);
+  };
+  // Ask until the player reports that it plays; the picture stays on top until then.
+  let asking = 0;
+  const show = () => {
+    clearInterval(asking);
+    let tries = 0;
+    const ask = () => {
+      tries += 1;
+      if (!hovered || card.classList.contains("is-playing") || tries > 20) return clearInterval(asking);
+      sendToPlayer(frame, "addEventListener", ["onStateChange"]);
+      frame.contentWindow.postMessage(JSON.stringify({ event: "listening" }), "*");
+      play(!soundAllowed());
+      if (tries === 10) card.classList.add("is-playing"); // no answer: show the player itself
+    };
+    asking = setInterval(ask, 400);
+    ask();
+  };
+  frame.addEventListener("load", () => {
+    ready = true;
+    if (hovered) show();
   });
+  card.addEventListener("mouseenter", () => {
+    wait = setTimeout(() => {
+      hovered = true;
+      card.loadPlayer();
+      if (ready) show();
+    }, 120);
+  });
+  card.addEventListener("mouseleave", () => {
+    clearTimeout(wait);
+    if (document.fullscreenElement) return;
+    hovered = false;
+    poster.blur(); // a focused card keeps its row paused
+    sendToPlayer(frame, "pauseVideo");
+    card.classList.remove("is-playing");
+  });
+  poster.addEventListener("click", () => {
+    hovered = true;
+    card.loadPlayer();
+    if (ready) show();
+  });
+}
+
+// The hovered card swaps its picture for the player once YouTube says the video is playing.
+if (!lite) window.addEventListener("message", (event) => {
+  if (!/youtube\.com$/.test(event.origin)) return;
+  const frame = document.querySelector(".project-card:hover iframe");
+  if (!frame || event.source !== frame.contentWindow) return;
+  let data = null;
+  try { data = JSON.parse(event.data); } catch { return; }
+  const state = data.event === "onStateChange" ? data.info : data.info && data.info.playerState;
+  if (state !== 1) return;
+  frame.parentElement.classList.add("is-playing");
+  hideSubtitles(frame);
+});
+
+// Loads the players of the open tab: every card on the screen, and the rest just before they slide in.
+// They start a moment apart, so the page never stalls.
+let playersWanted = false;
+let playersTimer = 0;
+let playersNear = null;
+function loadPlayers() {
+  clearInterval(playersTimer);
+  if (playersNear) playersNear.disconnect();
+  if (lite || !playersWanted) return;
+  const queue = [];
+  playersNear = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      playersNear.unobserve(entry.target);
+      queue.push(entry.target);
+    });
+  }, { root: portfolioMarquee, rootMargin: "0px 120px" });
+  portfolioMarquee.querySelectorAll(".project-card").forEach((card) => playersNear.observe(card));
+  playersTimer = setInterval(() => {
+    const box = portfolioMarquee.getBoundingClientRect();
+    if (!queue.length || box.bottom < 0 || box.top > window.innerHeight) return;
+    queue.shift().loadPlayer();
+  }, 180);
 }
 
 function stopLiteCards() {
@@ -219,11 +317,9 @@ function fillPortfolioRow(grid, cards) {
       const frame = clone.querySelector("iframe");
       const wide = frame && WIDE_VIDEOS.some((id) => frame.dataset.src.includes("/embed/" + id));
       clone.classList.add(wide ? "is-wide" : "is-tall");
-      if (frame && lite) {
+      if (frame) {
+        frame.removeAttribute("loading");
         makeLiteCard(clone, frame);
-      } else if (frame) {
-        frame.loading = "lazy";
-        frame.src = frame.dataset.src;
       }
       group.appendChild(clone);
     });
@@ -258,6 +354,7 @@ function renderPortfolio(filter) {
   const split = filteredCards.length >= 4 ? Math.ceil(filteredCards.length / 2) : filteredCards.length;
   fillPortfolioRow(portfolioGrid, filteredCards.slice(0, split));
   fillPortfolioRow(portfolioGridTwo, filteredCards.slice(split));
+  loadPlayers();
 }
 
 renderPortfolio("talking-head");
@@ -276,15 +373,15 @@ portfolioTabs.forEach((tab) => {
 });
 
 if (portfolioMarquee) {
-  portfolioMarquee.addEventListener("pointerdown", (event) => {
-    if (!lite && event.target.closest(".project-card")) {
-      portfolioMarquee.classList.add("is-paused");
-    }
-  });
-
-  portfolioMarquee.addEventListener("focusin", () => {
-    if (!lite) portfolioMarquee.classList.add("is-paused");
-  });
+  if (!lite && "IntersectionObserver" in window) {
+    const reach = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      reach.disconnect();
+      playersWanted = true;
+      loadPlayers();
+    });
+    [document.getElementById("services"), portfolioMarquee].forEach((el) => el && reach.observe(el));
+  }
 
   // Phones: leaving the section closes the open player and lets the rows slide again.
   if (lite && "IntersectionObserver" in window) {
@@ -481,28 +578,6 @@ document.querySelectorAll(".showcase-poster").forEach((poster) => {
   }
 });
 
-if (canHover) {
-  const hoverSelector = ".youtube-card";
-  document.addEventListener("mouseover", (event) => {
-    const box = event.target.closest && event.target.closest(hoverSelector);
-    if (!box || (event.relatedTarget && box.contains(event.relatedTarget))) return;
-    const frame = box.querySelector("iframe");
-    if (soundAllowed()) {
-      sendToPlayer(frame, "unMute");
-      sendToPlayer(frame, "setVolume", [100]);
-    } else {
-      sendToPlayer(frame, "mute");
-    }
-    sendToPlayer(frame, "playVideo");
-    [300, 1200].forEach((ms) => setTimeout(() => hideSubtitles(frame), ms));
-  });
-  document.addEventListener("mouseout", (event) => {
-    const box = event.target.closest && event.target.closest(hoverSelector);
-    if (!box || (event.relatedTarget && box.contains(event.relatedTarget))) return;
-    sendToPlayer(box.querySelector("iframe"), "pauseVideo");
-  });
-}
-
 // About: the YouTube intro video loads over the poster image on hover (desktop) or tap (touch).
 const aboutCard = document.querySelector(".about-image-card[data-video-id]");
 if (aboutCard) {
@@ -648,7 +723,7 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
       [...set, ...set].forEach((id) => {
         const tile = document.createElement("i");
         tile.dataset.video = id;
-        tile.style.backgroundImage = `url(assets/images/work/${lite && wall.classList.contains("mix-dim") ? "dim/" : ""}v${id}.webp)`;
+        tile.style.backgroundImage = `url(assets/images/work/${wall.classList.contains("mix-dim") ? "dim/" : ""}v${id}.webp)`;
         col.append(tile);
       });
       wall.append(col);
@@ -821,7 +896,7 @@ if (canHover && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) 
     }
     glowR += ((mouse ? 250 : 0) - glowR) * 0.1;
     if (glowR > 1) holes.push([glowR, glowX, glowY]);
-    const nextHoles = holes.map(([r, x, y]) => `radial-gradient(circle ${r.toFixed(0)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px, #000 45%, transparent 100%)`).join(",");
+    const nextHoles = holes.map(([r, x, y]) => `radial-gradient(closest-side, #000 45%, transparent 100%) ${(x - r).toFixed(1)}px ${(y - r).toFixed(1)}px / ${(r * 2).toFixed(0)}px ${(r * 2).toFixed(0)}px no-repeat`).join(",");
     if (nextHoles !== holesFor) { holesFor = nextHoles; lit.style.setProperty("--m", nextHoles); }
     drawLens(t);
     raf = visible ? requestAnimationFrame(draw) : 0;
